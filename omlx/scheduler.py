@@ -205,6 +205,16 @@ def _contains_pooling_cache(snapshot_cache: list[Any]) -> bool:
     return False
 
 
+def _penalty_context_kwargs(sampling_params: SamplingParams) -> dict[str, int]:
+    """Forward explicit windows without overriding mlx-lm's defaults."""
+    values = {
+        "repetition_context_size": sampling_params.repetition_context_size,
+        "presence_context_size": sampling_params.presence_context_size,
+        "frequency_context_size": sampling_params.frequency_context_size,
+    }
+    return {key: value for key, value in values.items() if value is not None}
+
+
 def _apply_suppress_token_ids(logits: Any, suppress_token_ids: tuple[int, ...]) -> Any:
     if suppress_token_ids:
         logits[..., list(suppress_token_ids)] = mx.array(float("-inf"))
@@ -4045,11 +4055,7 @@ class Scheduler:
                 if sampling_params.frequency_penalty != 0.0
                 else None
             ),
-            **(
-                {"repetition_context_size": sampling_params.repetition_context_size}
-                if sampling_params.repetition_context_size is not None
-                else {}
-            ),
+            **_penalty_context_kwargs(sampling_params),
         )
 
         suppress_processor = _make_suppress_logits_processor(
@@ -8991,11 +8997,7 @@ class Scheduler:
                 if sampling_params.frequency_penalty != 0.0
                 else None
             ),
-            **(
-                {"repetition_context_size": sampling_params.repetition_context_size}
-                if sampling_params.repetition_context_size is not None
-                else {}
-            ),
+            **_penalty_context_kwargs(sampling_params),
         )
         if sampling_params.no_repeat_ngram_size:
             logits_processors.append(

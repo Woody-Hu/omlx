@@ -745,13 +745,15 @@ raise SystemExit(2)
             "xtc_threshold": kwargs.get("xtc_threshold", 0.1),
             "stream": stream,
         }
-        repetition_context_size = kwargs.get("repetition_context_size")
-        if repetition_context_size is not None:
-            # Widens mlx-lm's look-back window for the repetition penalty
-            # (default 20 tokens). Verbatim loop units longer than that
-            # window never overlap their own penalty context, so the
-            # penalty is inert no matter its value.
-            payload["repetition_context_size"] = repetition_context_size
+        for name in (
+            "repetition_context_size",
+            "presence_context_size",
+            "frequency_context_size",
+        ):
+            value = kwargs.get(name)
+            if value is not None:
+                # Absent keys leave mlx-lm's 20-token default intact.
+                payload[name] = value
         if stop:
             payload["stop"] = stop
         if kwargs.get("seed") is not None:
@@ -818,10 +820,14 @@ raise SystemExit(2)
             "xtc_threshold": kwargs.get("xtc_threshold", 0.1),
             "stream": stream,
         }
-        repetition_context_size = kwargs.get("repetition_context_size")
-        if repetition_context_size is not None:
-            # See _completion_payload: widens the penalty look-back window.
-            payload["repetition_context_size"] = repetition_context_size
+        for name in (
+            "repetition_context_size",
+            "presence_context_size",
+            "frequency_context_size",
+        ):
+            value = kwargs.get(name)
+            if value is not None:
+                payload[name] = value
         if tools:
             payload["tools"] = tools
         if stop:

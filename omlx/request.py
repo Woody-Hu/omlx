@@ -130,7 +130,10 @@ class SamplingParams:
     no_repeat_ngram_size: int = 0
     ngram_window: int = 0
     presence_penalty: float = 0.0
+    # None = mlx-lm's 20-token default. The history includes prompt tokens.
+    presence_context_size: Optional[int] = None
     frequency_penalty: float = 0.0
+    frequency_context_size: Optional[int] = None
     stop: Optional[List[str]] = None
     stop_token_ids: Optional[List[int]] = None
     # Forced-length generation (benchmark use): when True the model's own

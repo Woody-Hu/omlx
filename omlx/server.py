@@ -2164,6 +2164,20 @@ def _no_repeat_ngram_kwargs(request) -> dict[str, int]:
     return {"no_repeat_ngram_size": size, "ngram_window": window}
 
 
+def _penalty_context_kwargs(request) -> dict[str, int]:
+    """Forward only explicit penalty windows; absent means mlx-lm default 20."""
+    result = {}
+    for name in (
+        "repetition_context_size",
+        "presence_context_size",
+        "frequency_context_size",
+    ):
+        value = getattr(request, name, None)
+        if value is not None:
+            result[name] = value
+    return result
+
+
 def _ignore_eos_kwargs(request) -> dict[str, bool]:
     return {"ignore_eos": True} if getattr(request, "ignore_eos", False) else {}
 
@@ -4848,13 +4862,7 @@ async def create_completion(
             # A list prompt runs one engine request per prompt, so no single id.
             if len(prompts) == 1:
                 gen_kwargs["_request_id"] = inference_request_id
-            # Widen the repetition-penalty look-back window when the client
-            # asks for it (mlx-lm default window is 20 tokens).
-            repetition_context_size = getattr(
-                request, "repetition_context_size", None
-            )
-            if repetition_context_size is not None:
-                gen_kwargs["repetition_context_size"] = repetition_context_size
+            gen_kwargs.update(_penalty_context_kwargs(request))
             gen_kwargs.update(_no_repeat_ngram_kwargs(request))
             gen_kwargs.update(_ignore_eos_kwargs(request))
             gen_kwargs.update(_cache_store_kwargs(http_request))
@@ -5351,13 +5359,7 @@ async def create_chat_completion(
             "xtc_threshold": xtc_threshold,
         }
 
-        # Widen the repetition-penalty look-back window when the client
-        # asks for it (mlx-lm default window is 20 tokens).
-        repetition_context_size = getattr(
-            request, "repetition_context_size", None
-        )
-        if repetition_context_size is not None:
-            chat_kwargs["repetition_context_size"] = repetition_context_size
+        chat_kwargs.update(_penalty_context_kwargs(request))
         chat_kwargs.update(_no_repeat_ngram_kwargs(request))
         chat_kwargs.update(_ignore_eos_kwargs(request))
         chat_kwargs.update(_cache_store_kwargs(http_request))
@@ -6293,13 +6295,7 @@ async def stream_completion(
     if request.return_progress:
         # The engine keys the prefill tracker by this id.
         progress_request_id = gen_kwargs.setdefault("_request_id", str(uuid.uuid4()))
-    # Widen the repetition-penalty look-back window when the client
-    # asks for it (mlx-lm default window is 20 tokens).
-    repetition_context_size = getattr(
-        request, "repetition_context_size", None
-    )
-    if repetition_context_size is not None:
-        gen_kwargs["repetition_context_size"] = repetition_context_size
+    gen_kwargs.update(_penalty_context_kwargs(request))
     gen_kwargs.update(_no_repeat_ngram_kwargs(request))
     gen_kwargs.update(_ignore_eos_kwargs(request))
     if skip_cache_store:
@@ -8259,13 +8255,7 @@ async def create_anthropic_message(
             "xtc_threshold": xtc_threshold,
         }
 
-        # Widen the repetition-penalty look-back window when the client
-        # asks for it (mlx-lm default window is 20 tokens).
-        repetition_context_size = getattr(
-            request, "repetition_context_size", None
-        )
-        if repetition_context_size is not None:
-            chat_kwargs["repetition_context_size"] = repetition_context_size
+        chat_kwargs.update(_penalty_context_kwargs(request))
 
         # Add thinking budget if applicable
         if prompt.thinking_budget is not None:
@@ -9074,13 +9064,7 @@ async def create_response(
             "xtc_threshold": xtc_threshold,
         }
 
-        # Widen the repetition-penalty look-back window when the client
-        # asks for it (mlx-lm default window is 20 tokens).
-        repetition_context_size = getattr(
-            request, "repetition_context_size", None
-        )
-        if repetition_context_size is not None:
-            chat_kwargs["repetition_context_size"] = repetition_context_size
+        chat_kwargs.update(_penalty_context_kwargs(request))
 
         # Add seed for reproducible generation (best-effort)
         if request.seed is not None:

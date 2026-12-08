@@ -1033,6 +1033,31 @@ class TestBatchedEngineSpecPrefillForwarding:
         assert params.ignore_eos is ignore_eos
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("streaming", [False, True])
+    async def test_generate_paths_forward_penalty_context_sizes(self, streaming):
+        from omlx.engine.batched import BatchedEngine
+
+        engine = BatchedEngine(model_name="test-model")
+        engine._loaded = True
+        engine._engine = FakeStreamingCore()
+        engine._engine.generate = AsyncMock(return_value=self._fake_output())
+        kwargs = {
+            "presence_context_size": 80,
+            "frequency_context_size": 96,
+        }
+
+        if streaming:
+            async for _ in engine.stream_generate("a prompt", **kwargs):
+                pass
+            params = engine._engine.add_request_kwargs["sampling_params"]
+        else:
+            await engine.generate("a prompt", **kwargs)
+            params = engine._engine.generate.call_args.kwargs["sampling_params"]
+
+        assert params.presence_context_size == 80
+        assert params.frequency_context_size == 96
+
+    @pytest.mark.asyncio
     async def test_generate_forwards_tools(self):
         from omlx.engine.batched import BatchedEngine
 

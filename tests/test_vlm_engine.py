@@ -3582,6 +3582,24 @@ class TestVLMEngineFrequencyPenalty:
     @pytest.mark.skipif(
         not HAS_MLX, reason="mlx is required to import VLMBatchedEngine"
     )
+    async def test_generate_forwards_penalty_context_sizes(self):
+        engine = _make_loaded_engine(model_type="test-vlm")
+        engine._engine = SimpleNamespace(
+            generate=AsyncMock(return_value=self._fake_output())
+        )
+
+        await engine.generate(
+            "a prompt", presence_context_size=80, frequency_context_size=96
+        )
+
+        params = engine._engine.generate.call_args.kwargs["sampling_params"]
+        assert params.presence_context_size == 80
+        assert params.frequency_context_size == 96
+
+    @pytest.mark.asyncio
+    @pytest.mark.skipif(
+        not HAS_MLX, reason="mlx is required to import VLMBatchedEngine"
+    )
     async def test_chat_forwards_frequency_penalty_to_generate(self):
         """chat() forwards **kwargs into generate(), so the server's
         frequency_penalty kwarg must survive the chat -> generate chain."""

@@ -806,6 +806,35 @@ class TestCompletionModels:
                 }
             )
 
+    def test_presence_frequency_context_sizes_default_to_none(self):
+        chat = ChatCompletionRequest.model_validate(
+            {"model": "m", "messages": [{"role": "user", "content": "hi"}]}
+        )
+        completion = CompletionRequest(model="m", prompt="hello")
+        for request in (chat, completion):
+            assert request.presence_context_size is None
+            assert request.frequency_context_size is None
+
+    @pytest.mark.parametrize("field", ["presence_context_size", "frequency_context_size"])
+    def test_penalty_context_sizes_are_kept_and_validated(self, field):
+        chat = ChatCompletionRequest.model_validate(
+            {
+                "model": "m",
+                "messages": [{"role": "user", "content": "hi"}],
+                field: 80,
+            }
+        )
+        completion = CompletionRequest.model_validate(
+            {"model": "m", "prompt": "hello", field: 96}
+        )
+        assert getattr(chat, field) == 80
+        assert getattr(completion, field) == 96
+
+        with pytest.raises(ValidationError):
+            CompletionRequest.model_validate(
+                {"model": "m", "prompt": "hello", field: 0}
+            )
+
     def test_ngram_window_shorter_than_ngram_is_rejected(self):
         fields = {"no_repeat_ngram_size": 35, "ngram_window": 34}
         with pytest.raises(ValidationError):

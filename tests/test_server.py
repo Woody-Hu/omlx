@@ -53,6 +53,22 @@ def _mock_pool() -> MagicMock:
     return pool
 
 
+def test_penalty_context_kwargs_only_for_explicit_request_values():
+    from omlx.server import _penalty_context_kwargs
+
+    assert _penalty_context_kwargs(SimpleNamespace()) == {}
+    request = SimpleNamespace(
+        repetition_context_size=64,
+        presence_context_size=80,
+        frequency_context_size=96,
+    )
+    assert _penalty_context_kwargs(request) == {
+        "repetition_context_size": 64,
+        "presence_context_size": 80,
+        "frequency_context_size": 96,
+    }
+
+
 class TestBoundarySnapshotLifecycle:
     def test_reset_helper_uses_engine_pool_cache_dir(self, tmp_path):
         from types import SimpleNamespace

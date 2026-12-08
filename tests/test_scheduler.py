@@ -2834,6 +2834,87 @@ class TestSchedulerStopTokens:
         assert mock_tokenizer.eos_token_id in stop_tokens
 
 
+class TestSchedulerPenaltyContextSizes:
+    @pytest.mark.parametrize("context_size", [None, 80])
+    def test_batch_generator_receives_explicit_window_only(
+        self, context_size
+    ):
+        scheduler = Scheduler.__new__(Scheduler)
+        scheduler.model = MagicMock()
+        scheduler.config = SimpleNamespace(
+            completion_batch_size=1, prefill_step_size=128
+        )
+        scheduler._stream = False
+        scheduler._xtc_special_tokens = []
+        scheduler._model_suppress_tokens = set()
+        scheduler._get_stop_tokens = MagicMock(return_value=set())
+        params = SamplingParams(presence_penalty=1.0, frequency_penalty=1.0)
+        params.presence_context_size = context_size
+        params.frequency_context_size = 96 if context_size is not None else None
+
+        with (
+            patch.object(scheduler_module, "make_logits_processors") as factory,
+            patch.object(scheduler_module, "BatchGenerator"),
+        ):
+            scheduler._create_batch_generator(params)
+
+        kwargs = factory.call_args.kwargs
+        if context_size is None:
+            assert "presence_context_size" not in kwargs
+            assert "frequency_context_size" not in kwargs
+        else:
+            assert kwargs["presence_context_size"] == 80
+            assert kwargs["frequency_context_size"] == 96
+
+    @pytest.mark.parametrize("context_size", [None, 80])
+    def test_per_request_processors_receive_explicit_window_only(
+        self, context_size
+    ):
+        scheduler = Scheduler.__new__(Scheduler)
+        scheduler._xtc_special_tokens = []
+        scheduler._model_suppress_tokens = set()
+        scheduler._get_output_parser_thinking_end_text = MagicMock(
+            return_value=None
+        )
+        params = SamplingParams(presence_penalty=1.0, frequency_penalty=1.0)
+        params.presence_context_size = context_size
+        params.frequency_context_size = 96 if context_size is not None else None
+
+        with patch.object(scheduler_module, "make_logits_processors") as factory:
+            scheduler._build_sampler_and_processors(params)
+
+        kwargs = factory.call_args.kwargs
+        if context_size is None:
+            assert "presence_context_size" not in kwargs
+            assert "frequency_context_size" not in kwargs
+        else:
+            assert kwargs["presence_context_size"] == 80
+            assert kwargs["frequency_context_size"] == 96
+
+    def test_mlx_processors_apply_widened_window_to_early_prompt_tokens(self):
+        history = [10, 42, 42] + [11] * 57
+        assert len(history) == 60
+        assert 42 not in history[-20:]
+
+        for penalty, expected in (("presence", -1.0), ("frequency", -2.0)):
+            penalty_kwarg = f"{penalty}_penalty"
+            default_processor = scheduler_module.make_logits_processors(
+                **{penalty_kwarg: 1.0}
+            )[0]
+            default_logits = default_processor(
+                mx.array(history), mx.zeros((1, 100))
+            )
+            assert float(default_logits[0, 42].item()) == 0.0
+
+            kwargs = {
+                penalty_kwarg: 1.0,
+                f"{penalty}_context_size": 80,
+            }
+            processor = scheduler_module.make_logits_processors(**kwargs)[0]
+            logits = processor(mx.array(history), mx.zeros((1, 100)))
+            assert float(logits[0, 42].item()) == expected
+
+
 class TestSchedulerSuppressTokens:
     """Tests for generation_config.suppress_tokens handling."""
 
